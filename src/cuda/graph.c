@@ -6,6 +6,7 @@
 #include "include/libcuda_hook.h"
 #include "include/memory_limit.h"
 #include "allocator/allocator.h"
+#include "cuda/green_partition.h"
 
 extern int pidfound;
 extern void rate_limiter(int64_t grids, int64_t blocks);
@@ -697,6 +698,8 @@ CUresult cuGraphInstantiateWithFlags(CUgraphExec *phGraphExec, CUgraph hGraph, u
 /** Instantiate a graph with parameters and reserve quota for any requested upload. */
 static CUresult instantiate_with_params(cuda_sym_t instantiate, CUgraphExec *exec, CUgraph graph,
                                         CUDA_GRAPH_INSTANTIATE_PARAMS *params, int per_thread) {
+    if (green_partition_requested() && params != NULL &&
+        (params->flags & CUDA_GRAPH_INSTANTIATE_FLAG_UPLOAD)) return CUDA_ERROR_NOT_SUPPORTED;
     if (instantiate == NULL) return CUDA_ERROR_NOT_SUPPORTED;
     graph_exec_state *state;
     module_graph_enter();
@@ -732,6 +735,8 @@ CUresult cuGraphInstantiateWithParams(CUgraphExec *exec, CUgraph graph,
 
 /** Reserve graph quota before native launch or upload and finalize the submission. */
 static CUresult submit_graph(cuda_sym_t submit, CUgraphExec exec, CUstream stream, int per_thread, int upload) {
+    /* A graph's nodes, not the launch stream, determine the SM resources. */
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     graph_exec_state *state;
     CUstream accounting_stream = per_thread && stream == NULL ? CU_STREAM_PER_THREAD : stream;
     if (!upload) {
@@ -767,6 +772,7 @@ CUresult cuGraphLaunch(CUgraphExec hGraphExec, CUstream hStream) {
 
 /** Preserve the original one-argument capture ABI while protecting allocation admission. */
 CUresult cuStreamBeginCapture(CUstream stream) {
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     uint64_t token;
     pthread_mutex_lock(&mutex);
     CUresult res = graph_capture_prepare(stream, CU_STREAM_CAPTURE_MODE_GLOBAL, &token);
@@ -786,6 +792,7 @@ CUresult cuStreamBeginCapture_ptsz(CUstream stream) {
 
 /** Register capture protection before starting the native stream capture. */
 static CUresult begin_capture(cuda_sym_t begin, CUstream stream, CUstreamCaptureMode mode, int per_thread) {
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     pthread_mutex_lock(&mutex);
     uint64_t token;
     CUstream accounting_stream = per_thread && stream == NULL ? CU_STREAM_PER_THREAD : stream;

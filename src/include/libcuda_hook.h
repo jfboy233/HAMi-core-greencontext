@@ -91,6 +91,7 @@ typedef enum {
 
     /* cuStream Part */
     CUDA_OVERRIDE_ENUM(cuStreamCreate),
+    CUDA_OVERRIDE_ENUM(cuStreamCreateWithPriority),
     CUDA_OVERRIDE_ENUM(cuStreamDestroy_v2),
     CUDA_OVERRIDE_ENUM(cuStreamSynchronize),
     CUDA_OVERRIDE_ENUM(cuStreamSynchronize_ptsz),
@@ -124,6 +125,12 @@ typedef enum {
     CUDA_OVERRIDE_ENUM(cuStreamGetDevice),
     CUDA_OVERRIDE_ENUM(cuGreenCtxDestroy),
     CUDA_OVERRIDE_ENUM(cuCtxFromGreenCtx),
+    CUDA_OVERRIDE_ENUM(cuDeviceGetDevResource),
+    CUDA_OVERRIDE_ENUM(cuDevSmResourceSplitByCount),
+    CUDA_OVERRIDE_ENUM(cuDevResourceGenerateDesc),
+    CUDA_OVERRIDE_ENUM(cuGreenCtxGetDevResource),
+    CUDA_OVERRIDE_ENUM(cuGreenCtxStreamCreate),
+    CUDA_OVERRIDE_ENUM(cuStreamGetGreenCtx),
     CUDA_OVERRIDE_ENUM(cuStreamBeginCapture),
     CUDA_OVERRIDE_ENUM(cuStreamBeginCapture_ptsz),
     CUDA_OVERRIDE_ENUM(cuMemGetInfo_v2),

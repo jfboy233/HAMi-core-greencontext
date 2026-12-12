@@ -21,6 +21,7 @@
 #include "multiprocess/multiprocess_utilization_watcher.h"
 #include "include/log_utils.h"
 #include "include/nvml_processes_utilization_subset.h"
+#include "cuda/green_partition.h"
 
 
 static int g_sm_num[CUDA_DEVICE_MAX_COUNT];
@@ -358,6 +359,7 @@ void* utilization_watcher() {
 }
 
 void init_utilization_watcher() {
+    if (green_partition_requested()) return;
     unsigned int device_count;
     if (nvmlDeviceGetCount(&device_count) != NVML_SUCCESS) {
         LOG_WARN("nvmlDeviceGetCount failed");

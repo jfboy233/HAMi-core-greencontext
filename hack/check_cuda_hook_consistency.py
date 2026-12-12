@@ -28,6 +28,15 @@ OPTIONAL_WRAPPER_SYMBOLS.add("cuGraphMemFreeNodeGetParams")
 OPTIONAL_DLSYM_SYMBOLS.add("cuGraphNodeGetParams")
 OPTIONAL_WRAPPER_SYMBOLS.add("cuGraphNodeGetParams")
 
+# Native resource APIs used by the static Green Context backend.
+GREEN_INTERNAL_SYMBOLS = {
+    "cuDeviceGetDevResource", "cuDevSmResourceSplitByCount",
+    "cuDevResourceGenerateDesc", "cuGreenCtxGetDevResource",
+    "cuGreenCtxStreamCreate", "cuStreamGetGreenCtx",
+}
+OPTIONAL_DLSYM_SYMBOLS.update(GREEN_INTERNAL_SYMBOLS)
+OPTIONAL_WRAPPER_SYMBOLS.update(GREEN_INTERNAL_SYMBOLS)
+
 
 
 def strip_c_comments(content: str) -> str:

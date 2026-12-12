@@ -134,6 +134,12 @@ foreach(TEST_SCRIPT ${TEST_SCRIPTS})
             -ffunction-sections -fdata-sections)
         set_target_properties(${TEST_TARGET_NAME} PROPERTIES
             LINK_FLAGS "-Wl,--no-export-dynamic,--gc-sections,--wrap=hostpid_broker_acquire_driver_admission_trusted")
+    elseif (TEST_TARGET_NAME STREQUAL "test_green_partition")
+        add_executable(${TEST_TARGET_NAME} ${TEST_SCRIPT}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cuda/green_partition.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/log_utils.c)
+        target_compile_definitions(${TEST_TARGET_NAME} PRIVATE _GNU_SOURCE)
+        target_compile_options(${TEST_TARGET_NAME} PRIVATE -UNDEBUG)
     elseif (TEST_TARGET_NAME STREQUAL "test_cuda_memory_compat"
             OR TEST_TARGET_NAME STREQUAL "test_cuda_null_args"
             OR TEST_TARGET_NAME STREQUAL "test_cuda_ptsz_wrappers")
@@ -367,6 +373,13 @@ foreach(TEST_SCRIPT ${TEST_SCRIPTS})
         add_executable(${TEST_TARGET_NAME}  ${TEST_SCRIPT})
     endif()
 
+    # Tests linking the launch/stream hooks directly also need the static
+    # Green Context backend; they still use their original fake driver table.
+    get_target_property(TEST_SOURCES ${TEST_TARGET_NAME} SOURCES)
+    if (TEST_SOURCES MATCHES "/src/cuda/(memory|stream)\\.c")
+        target_sources(${TEST_TARGET_NAME} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cuda/green_partition.c)
+    endif()
     list(APPEND TEST_TARGET_NAMES_LIST ${TEST_TARGET_NAME})
     if (TEST_SCRIPT MATCHES "test_shared_region_concurrency.c"
             OR TEST_TARGET_NAME STREQUAL "test_postinit_owner_death"
@@ -390,7 +403,8 @@ foreach(TEST_SCRIPT ${TEST_SCRIPTS})
     elseif (TEST_TARGET_NAME STREQUAL "test_dlsym_rtld_next")
         target_link_libraries(${TEST_TARGET_NAME}
             -ldl dlsym_rtld_next_caller)
-    elseif (TEST_TARGET_NAME STREQUAL "test_nvml_v2_signatures"
+    elseif (TEST_TARGET_NAME STREQUAL "test_green_partition"
+            OR TEST_TARGET_NAME STREQUAL "test_nvml_v2_signatures"
             OR TEST_TARGET_NAME STREQUAL "test_nvml_meminfo_null"
             OR TEST_TARGET_NAME STREQUAL "test_allocator_lock"
             OR TEST_TARGET_NAME STREQUAL "test_utilization_nvml_index"
@@ -621,6 +635,7 @@ add_custom_target(python_test ALL
 add_test(NAME device_total_mem COMMAND test_device_total_mem)
 add_test(NAME primary_context_charge COMMAND test_primary_context_charge)
 add_test(NAME cuda_memory_compat COMMAND test_cuda_memory_compat)
+add_test(NAME green_partition COMMAND test_green_partition)
 set_tests_properties(cuda_memory_compat PROPERTIES
     ENVIRONMENT "LIBCUDA_LOG_LEVEL=4"
     TIMEOUT 10)

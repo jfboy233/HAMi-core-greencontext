@@ -2,6 +2,7 @@
 #include "include/libvgpu.h"
 #include "allocator/allocator.h"
 #include "multiprocess/multiprocess_memory_limit.h"
+#include "cuda/green_partition.h"
 
 extern size_t context_size;
 extern int ctx_activate[16];
@@ -193,6 +194,8 @@ CUresult cuDevicePrimaryCtxRelease_v2( CUdevice dev ){
 
 /** Reset a primary context and retire its previous graph-accounting generation. */
 CUresult cuDevicePrimaryCtxReset_v2(CUdevice dev) {
+    /* Reset would invalidate the process-lifetime static partition. */
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     int lease_fd = -1;
     primary_context_locks_t locks;
     CUresult res;
@@ -255,6 +258,7 @@ CUresult cuCtxCreate_v3 ( CUcontext* pctx, CUexecAffinityParam* paramsArray, int
 
 #if CUDA_VERSION >= 12040
 CUresult cuGreenCtxCreate(CUgreenCtx *phCtx, CUdevResourceDesc desc, CUdevice dev, unsigned int flags) {
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     LOG_DEBUG("into cuGreenCtxCreate dev=%d flags=%u", dev, flags);
     ensure_hostpid();
     return CUDA_OVERRIDE_CALL(cuda_library_entry, cuGreenCtxCreate, phCtx, desc, dev, flags);
@@ -262,6 +266,7 @@ CUresult cuGreenCtxCreate(CUgreenCtx *phCtx, CUdevResourceDesc desc, CUdevice de
 
 /** Retire completion tracking after a green context is destroyed. */
 CUresult cuGreenCtxDestroy(CUgreenCtx green) {
+    if (green_partition_requested()) return CUDA_ERROR_NOT_SUPPORTED;
     CUcontext ctx = NULL;
     CUresult res;
     CUDA_OVERRIDE_CALL(cuda_library_entry, cuCtxFromGreenCtx, &ctx, green);

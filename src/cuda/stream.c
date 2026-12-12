@@ -1,10 +1,21 @@
 #include "include/libcuda_hook.h"
 #include "allocator/allocator.h"
+#include "cuda/green_partition.h"
 
 CUresult cuStreamCreate(CUstream *phstream, unsigned int flags){
     LOG_INFO("cuStreamCreate %p",phstream);
+    if (green_partition_requested())
+        return green_partition_create_stream(phstream, flags, 0);
     CUresult res = CUDA_OVERRIDE_CALL(cuda_library_entry,cuStreamCreate,phstream,flags);
     return res;
+}
+
+CUresult cuStreamCreateWithPriority(CUstream *stream, unsigned int flags, int priority) {
+    if (green_partition_requested())
+        return green_partition_create_stream(stream, flags, priority);
+    if (!CUDA_FIND_ENTRY(cuda_library_entry, cuStreamCreateWithPriority))
+        return CUDA_ERROR_NOT_SUPPORTED;
+    return CUDA_OVERRIDE_CALL(cuda_library_entry, cuStreamCreateWithPriority, stream, flags, priority);
 }
 
 /** Destroy a stream and retire its fallback graph-accounting identity on success. */

@@ -23,6 +23,7 @@
 #include "include/process_utils.h"
 #include "include/memory_limit.h"
 #include "multiprocess/multiprocess_memory_limit.h"
+#include "cuda/green_partition.h"
 
 
 #ifndef SEM_WAIT_TIME
@@ -1629,6 +1630,8 @@ int set_current_device_sm_limit(int dev, int limit) {
 // has an unlimited share (100%), waiting for a process status is unnecessary
 // and can stall CUDA calls if the shared status bookkeeping is disrupted.
 int is_gpu_core_limit_enabled(void) {
+    /* Static Green Context mode never waits for legacy time-share status. */
+    if (green_partition_requested()) return 0;
     shared_region_t* region = region_info.shared_region;
     if (region == NULL) {
         return 0;

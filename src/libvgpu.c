@@ -204,6 +204,7 @@ static void* dlsym_hook_lookup(const char* symbol, int exported_names) {
     DLSYM_HOOK_FUNC(cuMipmappedArrayCreate);
     DLSYM_HOOK_FUNC(cuMipmappedArrayDestroy);
     DLSYM_HOOK_FUNC(cuStreamCreate);
+    DLSYM_HOOK_FUNC(cuStreamCreateWithPriority);
     DLSYM_HOOK_FUNC(cuStreamDestroy_v2);
     DLSYM_HOOK_FUNC(cuStreamSynchronize);
     DLSYM_HOOK_FUNC(cuDeviceGet);

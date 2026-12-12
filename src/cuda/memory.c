@@ -6,6 +6,7 @@
 #include "include/libcuda_hook.h"
 #include "include/libvgpu.h"
 #include "include/memory_limit.h"
+#include "cuda/green_partition.h"
 
 extern int pidfound;
 
@@ -1005,9 +1006,11 @@ static int kernel_charged(CUstream stream) {
 }
 
 CUresult cuLaunchKernel ( CUfunction f, unsigned int  gridDimX, unsigned int  gridDimY, unsigned int  gridDimZ, unsigned int  blockDimX, unsigned int  blockDimY, unsigned int  blockDimZ, unsigned int  sharedMemBytes, CUstream hStream, void** kernelParams, void** extra ){
+    CUresult partition_res = green_partition_check_stream(hStream);
+    if (partition_res != CUDA_SUCCESS) return partition_res;
     ENSURE_RUNNING();
     pre_launch_kernel();
-    if (kernel_charged(hStream)){
+    if (!green_partition_requested() && kernel_charged(hStream)){
         rate_limiter((int64_t)gridDimX * gridDimY * gridDimZ,
                    (int64_t)blockDimX * blockDimY * blockDimZ);
     }
@@ -1016,6 +1019,11 @@ CUresult cuLaunchKernel ( CUfunction f, unsigned int  gridDimX, unsigned int  gr
 }
 
 CUresult cuLaunchKernelEx(const CUlaunchConfig *config, CUfunction f, void **kernelParams, void **extra) {
+    if (green_partition_requested()) {
+        if (config == NULL) return CUDA_ERROR_INVALID_VALUE;
+        CUresult partition_res = green_partition_check_stream(config->hStream);
+        if (partition_res != CUDA_SUCCESS) return partition_res;
+    }
     ENSURE_RUNNING();
     if (config == NULL) {
         if (CUDA_FIND_ENTRY(cuda_library_entry, cuLaunchKernelEx) == NULL) {
@@ -1024,7 +1032,7 @@ CUresult cuLaunchKernelEx(const CUlaunchConfig *config, CUfunction f, void **ker
         return CUDA_OVERRIDE_CALL(cuda_library_entry, cuLaunchKernelEx, config, f, kernelParams, extra);
     }
     pre_launch_kernel();
-    if (kernel_charged(config->hStream)){
+    if (!green_partition_requested() && kernel_charged(config->hStream)){
         rate_limiter((int64_t)config->gridDimX * config->gridDimY * config->gridDimZ,
                    (int64_t)config->blockDimX * config->blockDimY * config->blockDimZ);
     }
@@ -1033,9 +1041,11 @@ CUresult cuLaunchKernelEx(const CUlaunchConfig *config, CUfunction f, void **ker
 }
 
 CUresult cuLaunchCooperativeKernel ( CUfunction f, unsigned int  gridDimX, unsigned int  gridDimY, unsigned int  gridDimZ, unsigned int  blockDimX, unsigned int  blockDimY, unsigned int  blockDimZ, unsigned int  sharedMemBytes, CUstream hStream, void** kernelParams ){
+    CUresult partition_res = green_partition_check_stream(hStream);
+    if (partition_res != CUDA_SUCCESS) return partition_res;
     ENSURE_RUNNING();
     pre_launch_kernel();
-    if (kernel_charged(hStream)){
+    if (!green_partition_requested() && kernel_charged(hStream)){
         rate_limiter((int64_t)gridDimX * gridDimY * gridDimZ,
                    (int64_t)blockDimX * blockDimY * blockDimZ);
     }
@@ -1692,6 +1702,7 @@ CUresult cuMemsetD2D32_v2_ptds(CUdeviceptr ptr, size_t pitch, unsigned int value
 /** Copy the launch configuration while retaining the existing compute limiter. */
 CUresult cuLaunchKernelEx_ptsz(const CUlaunchConfig *config, CUfunction function, void **params, void **extra) {
     if (CUDA_FIND_ENTRY(cuda_library_entry, cuLaunchKernelEx) == NULL) return CUDA_ERROR_NOT_SUPPORTED;
+    if (green_partition_requested() && config == NULL) return CUDA_ERROR_INVALID_VALUE;
     if (config == NULL) {
         if (CUDA_FIND_ENTRY(cuda_library_entry, cuLaunchKernelEx_ptsz) == NULL) return CUDA_ERROR_NOT_SUPPORTED;
         return CUDA_OVERRIDE_CALL(cuda_library_entry, cuLaunchKernelEx_ptsz, config, function, params, extra);

@@ -105,6 +105,61 @@ rm /tmp/cudevshr.cache
 
 Up to 16 devices are supported per container.
 
+### Experimental static SM partitioning with Green Contexts
+
+The optional Green Context backend selects a fixed SM group and uses
+CUDA's public resource/stream APIs instead of the HAMi kernel token bucket.
+It also disables the legacy compute-status wait and token-refill watcher
+in this mode. The existing device-memory quota and accounting remain unchanged.
+
+```bash
+# Inject the same backend selection and shared node-local ledger into every
+# participating container; only the normal HAMi quota differs per workload.
+export CUDA_VISIBLE_DEVICES=0
+export HAMI_SM_BACKEND=green
+export HAMI_GREEN_LEDGER_DIR=/tmp/vgpulock/green-sm
+export CUDA_DEVICE_SM_LIMIT=50
+export LD_PRELOAD=./build/libvgpu.so
+```
+
+Use the same **writable host directory bind-mounted into all participating
+containers** for `HAMI_GREEN_LEDGER_DIR`. Do not create a private ledger per
+container; the existing memory-accounting cache remains separate. The node
+administrator must create the directory, grant participating users access,
+and keep ledger inodes stable for the lifetime of GPU workloads.
+
+The existing `CUDA_DEVICE_SM_LIMIT_0` positive override takes precedence
+over `CUDA_DEVICE_SM_LIMIT`; zero/unset becomes 100% in Green mode. The
+backend queries the hardware's legal SM split granularity and rounds down
+to avoid exceeding the percentage (e.g. 50% of 132 SMs with 8-SM granularity
+becomes 64 SMs). 100% requests the whole GPU. There is no hand-assigned group
+or index.
+
+Each process samples a candidate's actual SM IDs and atomically registers
+their ownership with node-local POSIX file locks keyed by GPU UUID. The
+remaining processes independently select another candidate without a daemon.
+The lease is held until process exit, and failed candidates are rejected.
+This is cooperative, observed-ID admission, **not hardware-enforced
+cross-process reservation**: initialization probes may touch an occupied
+SM, driver scheduling and exceptional resource expansion are not controlled
+by the ledger, and uninstrumented clients can bypass it. Verify actual SM
+IDs and kernel overlap on the target GPU and driver.
+
+The prototype requires Green Context stream APIs (CUDA 12.5+ driver
+support), a single visible GPU, one CUDA workload process per tenant,
+the primary context, and explicit nonblocking streams. Default/blocking streams, CUDA Graph
+submission/capture, primary context reset, active-thread-percentage MPS, and
+fork without exec after creating a partition are not supported. Dynamic
+parallelism, multi-process tenant aggregation and unhooked launch paths are
+outside its scope. Invalid
+configuration or unsupported operations on the covered paths fail rather
+than falling back to ordinary unpartitioned launches. Without
+`HAMI_SM_BACKEND=green`, the original behavior is unchanged.
+
+See [Green Context README](readme_greencontext.md) (Chinese) for setup and
+testing, and [static Green Context notes and experiments](docs/green-context-static.md)
+for the detailed design, guarantees, and memory-locality discussion.
+
 ## Docker
 
 ```bash
